@@ -21,7 +21,6 @@ Se nem a melhor frase explica todos os simbolos, ela vem marcada como
 """
 
 import joblib
-import pandas as pd
 
 from vocabulario import (CHAMAMENTOS, FRASE_INCOMPLETA, exige_nao,
                          simbolos_da_frase)
@@ -38,13 +37,28 @@ def carregar_modelo():
     return pacote["arvore"], pacote["simbolos"]
 
 
-def montar_entrada(selecionados, simbolos):
+def chegar_na_folha(arvore, simbolos, selecionados):
     """
-    Transforma os simbolos escolhidos em uma linha de atributos, igual as
-    linhas do conjunto de dados: 1 = tocou, 0 = nao tocou.
+    Percorre a arvore do mesmo jeito que o scikit-learn faz no predict:
+    em cada no, pergunta "a pessoa tocou no simbolo X?" e segue para a
+    direita (tocou) ou para a esquerda (nao tocou), ate chegar numa folha.
+    Retorna o numero da folha e a lista de perguntas feitas.
+
+    Percorrer a estrutura direto (em vez de chamar predict_proba com uma
+    tabela do pandas) deixa cada consulta muito mais rapida.
     """
-    linha = [1 if simbolo in selecionados else 0 for simbolo in simbolos]
-    return pd.DataFrame([linha], columns=simbolos)
+    estrutura = arvore.tree_
+    escolhidos = set(selecionados)
+    no = 0
+    perguntas = []               # (simbolo, tocou?)
+
+    while estrutura.children_left[no] != -1:
+        simbolo = simbolos[estrutura.feature[no]]
+        tocou = simbolo in escolhidos
+        perguntas.append((simbolo, tocou))
+        no = estrutura.children_right[no] if tocou else estrutura.children_left[no]
+
+    return no, perguntas
 
 
 def consultar_arvore(arvore, simbolos, selecionados):
@@ -52,15 +66,19 @@ def consultar_arvore(arvore, simbolos, selecionados):
     Pergunta para a arvore quais frases combinam com os simbolos.
     Retorna uma lista de pares (frase, certeza), da mais provavel para a
     menos provavel. A "certeza" e a proporcao de exemplos de treinamento
-    daquela frase na folha da arvore em que a combinacao caiu.
+    daquela frase na folha da arvore em que a combinacao caiu (o mesmo
+    valor que o predict_proba do scikit-learn devolve).
     """
     if not selecionados:
         return []
 
-    proporcoes = arvore.predict_proba(montar_entrada(selecionados, simbolos))[0]
-    pares = [(frase, float(certeza))
-             for frase, certeza in zip(arvore.classes_, proporcoes)
-             if certeza >= CERTEZA_MINIMA]
+    folha, _ = chegar_na_folha(arvore, simbolos, selecionados)
+    valores = arvore.tree_.value[folha][0]
+    total = float(valores.sum())
+
+    pares = [(frase, float(valor) / total)
+             for frase, valor in zip(arvore.classes_, valores)
+             if valor / total >= CERTEZA_MINIMA]
     pares.sort(key=lambda par: par[1], reverse=True)
     return pares
 
@@ -156,19 +174,9 @@ def explicar_decisao(arvore, simbolos, sugestao, nomes):
     """
     consulta = sugestao["consulta"]
     estrutura = arvore.tree_
-    no = 0
-    respondidas_sim = []
-    respondidas_nao = []
-
-    # Enquanto o no atual for uma pergunta (tiver filhos)...
-    while estrutura.children_left[no] != -1:
-        simbolo = simbolos[estrutura.feature[no]]
-        if simbolo in consulta:
-            respondidas_sim.append(simbolo)
-            no = estrutura.children_right[no]      # ramo "tocou"
-        else:
-            respondidas_nao.append(simbolo)
-            no = estrutura.children_left[no]       # ramo "nao tocou"
+    no, perguntas = chegar_na_folha(arvore, simbolos, consulta)
+    respondidas_sim = [simbolo for simbolo, tocou in perguntas if tocou]
+    respondidas_nao = [simbolo for simbolo, tocou in perguntas if not tocou]
 
     valores = estrutura.value[no][0]
     proporcoes = valores / valores.sum()

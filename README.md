@@ -29,9 +29,70 @@ vocabulário mudar.
 | `gerar_dados.py` | Cria `dados_comunicador.csv`: 3.760 exemplos, 80 por classe. |
 | `treinar_modelo.py` | Separa treino e teste, treina a árvore, avalia e grava o modelo e os gráficos. |
 | `sugestoes.py` | Consulta a árvore e confere se cada frase sugerida faz sentido. |
-| `comunicador.py` | Interface gráfica (Tkinter) com sugestões, explicação e voz. |
+| `comunicador.py` | Interface gráfica (Tkinter): grade de símbolos, sugestões, explicação, ajuda e tela de preferências. |
+| `voz.py` | Lê as frases em voz alta, numa thread separada, sem internet. |
+| `temas.py` | Cores dos temas claro, escuro e alto contraste, com a conferência de contraste da WCAG. |
+| `preferencias.py` | Valores padrão, leitura e gravação de `preferencias.json`. |
 | `dados_comunicador.csv` | Conjunto de dados. Uma coluna 0/1 por símbolo e a coluna `frase` (rótulo). |
 | `resultados/` | `relatorio.txt`, gráficos e `regras_arvore.txt` (a árvore inteira em texto). |
+
+## Acessibilidade
+
+A interface segue as diretrizes da WCAG 2.1 (nível AA) no que se aplica a um
+programa de computador:
+
+| Recurso | Para quem ajuda | Critério WCAG |
+|---|---|---|
+| Teclado completo: setas na grade, Enter ou Espaço acionam, atalhos (F1 lista todos) | Quem não usa mouse | 2.1.1 Teclado |
+| Contorno de foco grosso e colorido no botão atual | Quem navega pelo teclado | 2.4.7 Foco visível |
+| Contraste de no mínimo 4,5:1 no texto e 3:1 nos contornos, nos três temas (`python temas.py` confere) | Baixa visão | 1.4.3 e 1.4.11 |
+| Temas claro, escuro e alto contraste | Baixa visão, sensibilidade à luz | 1.4.3 e 1.4.6 |
+| Três tamanhos de letra e botões; a grade escolhe as colunas sozinha para tudo caber na tela | Baixa visão, coordenação motora fina | 1.4.4 e 2.5.5 |
+| Símbolo escolhido muda de cor **e** fica afundado com borda grossa; categorias também aparecem escritas | Daltonismo | 1.4.1 Uso de cor |
+| Varredura: as opções são destacadas em sequência e a pessoa escolhe com uma única tecla (Espaço ou Enter) | Quem usa um acionador (um botão só) | 2.1.1 Teclado |
+| Acionamento por permanência: parar o mouse sobre o botão o aciona | Quem usa mouse de cabeça ou de olhar, ou tem tremor | 2.5.1 e 2.5.2 |
+| Eco: o computador fala o nome do símbolo tocado | Quem não lê ou tem baixa visão | — |
+| Frases recentes para repetir com um toque | Todos, menos esforço | — |
+| FALAR bloqueado em combinação incomum; a pessoa sempre confirma | Evita falar uma frase errada | 3.3.4 Prevenção de erros |
+
+**Atalhos de teclado**
+
+| Tecla | Ação |
+|---|---|
+| Setas | Andar pela grade de símbolos |
+| Enter ou Espaço | Acionar o botão em foco |
+| 1, 2, 3 | Falar a 1ª, 2ª ou 3ª sugestão |
+| Ctrl + Enter | Falar a melhor sugestão |
+| Backspace | Apagar o último símbolo |
+| Esc | Limpar tudo (ou fechar uma janela) |
+| F6 | Pular entre a barra, a grade e as sugestões |
+| F1 | Ajuda |
+| F2 | Preferências |
+
+**Preferências (F2).** Tema, tamanho, figuras, colunas, quantidade de
+sugestões, velocidade e volume da voz, eco, varredura (e o tempo em cada
+opção), permanência (e o tempo parado) e a gravação do uso para retreinar.
+Ficam salvas em `preferencias.json`, na pasta do programa. Para voltar ao
+padrão, use "Restaurar padrões" ou apague esse arquivo.
+
+**Limitação conhecida.** O Tkinter tem suporte fraco a leitores de tela como
+o NVDA. Por isso o programa fala o que é tocado (eco) e as frases, mas não
+substitui um leitor de tela. Em telas pequenas (1366 × 768), o tamanho "Muito
+grande" deixa as letras dos símbolos menores para tudo caber; nesse caso,
+desligar as figuras nas preferências ajuda.
+
+## Desempenho
+
+- A sugestão percorre a árvore direto na estrutura do scikit-learn, sem
+  montar uma tabela do pandas a cada toque: caiu de cerca de 3 ms para
+  0,1 ms por toque, com o mesmo resultado do `predict_proba` (conferido nos
+  3.760 exemplos).
+- Cada emoji é desenhado uma vez só e reaproveitado ao trocar de tema ou de
+  tamanho.
+- Todos os símbolos usam uma única fonte compartilhada: ajustar o tamanho
+  da letra muda todos os botões de uma vez.
+- A voz roda numa thread separada, com fila: a tela nunca trava enquanto o
+  computador fala.
 
 ## Como o problema foi modelado
 
@@ -119,11 +180,13 @@ a árvore respondeu até chegar na frase e o resultado da conferência.
 
 **Privacidade**
 Tudo roda no computador, sem internet. Há uma opção desligada por padrão
-(`GRAVAR_USO` em `comunicador.py`) que grava as frases confirmadas em
+("Guardar frases confirmadas", nas preferências) que grava as frases confirmadas em
 `exemplos_uso.csv` para entrarem no próximo treinamento. Se for ligada, vale
 discutir consentimento, porque são dados sobre saúde e rotina de uma pessoa.
 
 ## Voz
+
+Velocidade (lenta, normal, rápida) e volume ficam nas preferências.
 
 O programa tenta três formas de falar, nesta ordem:
 
