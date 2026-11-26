@@ -1,0 +1,145 @@
+================================================================
+1. CONJUNTO DE DADOS
+================================================================
+Exemplos (linhas)        : 3760
+  vindos do uso real     : 0
+Atributos (simbolos)     : 45
+Rotulo                   : frase
+Classes (frases)         : 47
+Valores ausentes         : 0
+Exemplos por classe      : de 80 a 80
+
+================================================================
+2. SEPARACAO TREINAMENTO / TESTE
+================================================================
+Exemplos de treinamento  : 2632
+Exemplos de teste        : 1128
+
+================================================================
+3. EXPERIMENTO: PROFUNDIDADE DA ARVORE
+================================================================
+Profundidade   Acuracia treino   Acuracia teste
+           2              8.4%             8.3%
+           5             25.1%            25.3%
+          10             47.5%            46.9%
+          15             61.0%            59.8%
+          20             71.4%            69.9%
+          25             80.5%            78.9%
+          30             86.0%            84.8%
+          35             91.5%            90.7%
+          40             94.1%            94.2%
+          45             95.0%            95.3%
+
+================================================================
+4. ARVORE TREINADA
+================================================================
+Criterio                 : entropy
+Minimo de exemplos/folha : 3
+Profundidade             : 43
+Numero de folhas         : 170
+Numero de nos            : 339
+
+================================================================
+5. AVALIACAO
+================================================================
+Acuracia no treinamento              : 95.0%
+Acuracia no teste                    : 95.3%
+Frase correta entre as 3 sugestoes   : 95.8%
+
+Dos 1128 exemplos de teste:
+  1008 sao combinacoes que tambem aparecem no treinamento -> acuracia 98.2%
+   120 sao combinacoes INEDITAS (nunca vistas no treino)  -> acuracia 70.8%
+
+Principais confusoes no teste (frase correta -> sugerida):
+   2x  Não quero tomar banho.  ->  Não quero comer.
+   2x  Não quero dormir.  ->  Não quero comer.
+   2x  Estou com frio. Quero um agasalho.  ->  Quero trocar de roupa.
+   1x  Quero usar o celular.  ->  Estou bravo.
+   1x  Quero um abraço.  ->  Não quero comer.
+   1x  Quero tomar banho.  ->  (mensagem incompleta)
+   1x  Quero passear no parque.  ->  Quero assistir televisão.
+   1x  Quero ouvir música.  ->  Estou doente.
+   1x  Quero ouvir música.  ->  Estou com medo.
+   1x  Quero ouvir música.  ->  Estou bravo.
+
+================================================================
+6. INTERPRETACAO
+================================================================
+Primeira pergunta da arvore (raiz): a pessoa tocou em 'nao'?
+Simbolos mais importantes:
+  nao         0.086
+  brincar     0.045
+  mamae       0.043
+  roupa       0.041
+  dor         0.040
+  banho       0.035
+  medo        0.033
+  ir          0.031
+Simbolos que a arvore nunca consulta: nenhum
+
+================================================================
+7. SISTEMA COMPLETO (arvore + conferencia das frases)
+================================================================
+Acuracia no teste                    : 95.2%
+Acuracia nas combinacoes ineditas    : 70.0%
+
+Todas as 990 combinacoes de 2 simbolos:
+  Arvore sozinha: em 868 a frase ignora um simbolo tocado, sem avisar
+  Sistema       : 201 com frase que usa os dois simbolos; 789 com aviso de combinacao incomum
+
+================================================================
+DESEMPENHO POR FRASE (dados de teste)
+================================================================
+                                    precision    recall  f1-score   support
+
+             (mensagem incompleta)       0.89      1.00      0.94        24
+                      Estou bravo.       0.83      1.00      0.91        24
+   Estou cansado. Quero descansar.       0.96      0.96      0.96        24
+                  Estou com calor.       0.96      0.96      0.96        24
+          Estou com dor de cabeça.       1.00      0.96      0.98        24
+           Estou com dor de dente.       1.00      1.00      1.00        24
+                    Estou com dor.       0.92      0.96      0.94        24
+      Estou com fome. Quero comer.       1.00      0.92      0.96        24
+                   Estou com frio.       1.00      0.96      0.98        24
+Estou com frio. Quero um agasalho.       1.00      0.92      0.96        24
+                   Estou com medo.       0.92      1.00      0.96        24
+ Estou com sede. Quero beber água.       1.00      0.75      0.86        24
+     Estou com sono. Quero dormir.       1.00      0.96      0.98        24
+                     Estou doente.       0.96      1.00      0.98        24
+                    Estou enjoado.       0.92      1.00      0.96        24
+                      Estou feliz.       1.00      0.92      0.96        24
+                     Estou triste.       1.00      1.00      1.00        24
+                  Não quero comer.       0.79      0.96      0.87        24
+                 Não quero dormir.       1.00      0.88      0.93        24
+       Não quero ir para a escola.       1.00      0.92      0.96        24
+            Não quero tomar banho.       1.00      0.88      0.93        24
+                              Não.       0.92      1.00      0.96        24
+                  Pare, por favor.       0.96      0.96      0.96        24
+                 Preciso de ajuda.       0.92      0.92      0.92        24
+           Preciso ir ao banheiro.       1.00      0.92      0.96        24
+           Preciso ir ao hospital.       0.96      0.96      0.96        24
+            Preciso tomar remédio.       1.00      0.92      0.96        24
+          Quero a mamãe e o papai.       1.00      0.88      0.93        24
+                    Quero a mamãe.       0.92      1.00      0.96        24
+         Quero assistir televisão.       0.92      1.00      0.96        24
+                Quero beber leite.       1.00      1.00      1.00        24
+          Quero brincar no parque.       1.00      0.88      0.93        24
+                    Quero brincar.       0.96      1.00      0.98        24
+            Quero comer uma fruta.       1.00      0.96      0.98        24
+           Quero ir para a escola.       0.96      0.96      0.96        24
+               Quero ir para casa.       1.00      0.92      0.96        24
+               Quero ler um livro.       0.92      0.96      0.94        24
+                       Quero mais.       1.00      1.00      1.00        24
+                    Quero o papai.       0.96      1.00      0.98        24
+               Quero ouvir música.       1.00      0.88      0.93        24
+           Quero passear de carro.       0.96      1.00      0.98        24
+          Quero passear no parque.       0.92      0.96      0.94        24
+                Quero tomar banho.       0.92      0.96      0.94        24
+            Quero trocar de roupa.       0.86      1.00      0.92        24
+                  Quero um abraço.       1.00      0.96      0.98        24
+             Quero usar o celular.       0.88      0.96      0.92        24
+                              Sim.       0.89      1.00      0.94        24
+
+                          accuracy                           0.95      1128
+                         macro avg       0.96      0.95      0.95      1128
+                      weighted avg       0.96      0.95      0.95      1128

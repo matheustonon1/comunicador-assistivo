@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# Gerado por treinar_modelo.py
+modelo_arvore.joblib
+# Exemplos gravados durante o uso (opcional, ver GRAVAR_USO)
+exemplos_uso.csv
