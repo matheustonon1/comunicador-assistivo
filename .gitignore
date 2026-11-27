@@ -7,3 +7,11 @@ exemplos_uso.csv
 
 # Preferências de cada computador
 preferencias.json
+
+# Ambiente criado pelo "Abrir comunicador.bat"
+.venv/
+# Arquivos do empacotamento (PyInstaller)
+build/
+dist/
+*.spec
+verificacao.*

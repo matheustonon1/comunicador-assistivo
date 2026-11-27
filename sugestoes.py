@@ -20,21 +20,94 @@ Se nem a melhor frase explica todos os simbolos, ela vem marcada como
 "incoerente" e o comunicador avisa a pessoa em vez de falar sozinho.
 """
 
-import joblib
+import json
+import os
+from types import SimpleNamespace
 
 from vocabulario import (CHAMAMENTOS, FRASE_INCOMPLETA, exige_nao,
                          simbolos_da_frase)
 
 
-ARQUIVO_MODELO = "modelo_arvore.joblib"
+ARQUIVO_MODELO = "modelo_arvore.joblib"       # modelo completo (scikit-learn)
+ARQUIVO_MODELO_LEVE = "modelo_arvore.json"    # so a estrutura da arvore
 QUANTIDADE_SUGESTOES = 3
 CERTEZA_MINIMA = 0.15       # frases abaixo disso nao entram como candidatas
 
 
-def carregar_modelo():
-    """Le o modelo treinado. Retorna (arvore, lista de simbolos)."""
-    pacote = joblib.load(ARQUIVO_MODELO)
+def exportar_arvore(arvore, simbolos, caminho=ARQUIVO_MODELO_LEVE):
+    """
+    Grava a estrutura da arvore treinada em JSON: para cada no, a pergunta
+    (qual simbolo), os dois filhos e, nas folhas, a proporcao de cada frase.
+    E tudo o que o comunicador precisa para sugerir frases, sem carregar o
+    scikit-learn (que deixaria o programa mais pesado e lento para abrir).
+    """
+    t = arvore.tree_
+    valores = []
+    for no in range(t.node_count):
+        linha = t.value[no][0]
+        total = float(linha.sum())
+        # guarda so as frases com proporcao maior que zero: [indice, proporcao]
+        valores.append([[int(i), round(float(v) / total, 6)]
+                        for i, v in enumerate(linha) if v > 0])
+
+    dados = {
+        "simbolos": list(simbolos),
+        "classes": [str(c) for c in arvore.classes_],
+        "esquerda": [int(x) for x in t.children_left],
+        "direita": [int(x) for x in t.children_right],
+        "pergunta": [int(x) for x in t.feature],
+        "exemplos": [int(x) for x in t.n_node_samples],
+        "valores": valores,
+    }
+    with open(caminho, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, ensure_ascii=False, separators=(",", ":"))
+
+
+class ArvoreExportada:
+    """
+    Arvore lida do JSON, com os mesmos nomes usados pelo scikit-learn
+    (classes_ e tree_), para o resto do codigo funcionar igual.
+    """
+
+    def __init__(self, dados):
+        quantidade = len(dados["classes"])
+        valores = []
+        for pares in dados["valores"]:
+            linha = [0.0] * quantidade
+            for indice, proporcao in pares:
+                linha[indice] = proporcao
+            valores.append([linha])
+
+        self.classes_ = dados["classes"]
+        self.tree_ = SimpleNamespace(
+            children_left=dados["esquerda"],
+            children_right=dados["direita"],
+            feature=dados["pergunta"],
+            n_node_samples=dados["exemplos"],
+            value=valores,
+            node_count=len(dados["esquerda"]),
+        )
+
+
+def carregar_modelo(pasta="."):
+    """
+    Le o modelo treinado. Retorna (arvore, lista de simbolos).
+    Usa o JSON leve quando existe; senao, o modelo completo do scikit-learn.
+    """
+    leve = os.path.join(pasta, ARQUIVO_MODELO_LEVE)
+    if os.path.exists(leve):
+        with open(leve, encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+        return ArvoreExportada(dados), dados["simbolos"]
+
+    import joblib                       # so quando precisa do modelo completo
+    pacote = joblib.load(os.path.join(pasta, ARQUIVO_MODELO))
     return pacote["arvore"], pacote["simbolos"]
+
+
+def modelo_existe(pasta="."):
+    return (os.path.exists(os.path.join(pasta, ARQUIVO_MODELO_LEVE)) or
+            os.path.exists(os.path.join(pasta, ARQUIVO_MODELO)))
 
 
 def chegar_na_folha(arvore, simbolos, selecionados):
@@ -74,7 +147,7 @@ def consultar_arvore(arvore, simbolos, selecionados):
 
     folha, _ = chegar_na_folha(arvore, simbolos, selecionados)
     valores = arvore.tree_.value[folha][0]
-    total = float(valores.sum())
+    total = float(sum(valores))
 
     pares = [(frase, float(valor) / total)
              for frase, valor in zip(arvore.classes_, valores)
@@ -179,7 +252,8 @@ def explicar_decisao(arvore, simbolos, sugestao, nomes):
     respondidas_nao = [simbolo for simbolo, tocou in perguntas if not tocou]
 
     valores = estrutura.value[no][0]
-    proporcoes = valores / valores.sum()
+    total = float(sum(valores))
+    proporcoes = [float(v) / total for v in valores]
 
     linhas = []
     linhas.append("Símbolos usados na consulta: " +
@@ -205,7 +279,7 @@ def explicar_decisao(arvore, simbolos, sugestao, nomes):
     linhas.append("")
     linhas.append("Folha alcançada: " + str(int(estrutura.n_node_samples[no])) +
                   " exemplos de treinamento terminaram neste ponto.")
-    for indice in proporcoes.argsort()[::-1]:
+    for indice in sorted(range(len(proporcoes)), key=lambda i: -proporcoes[i]):
         if proporcoes[indice] > 0:
             linhas.append("   %3.0f%%  %s" % (100 * proporcoes[indice],
                                              arvore.classes_[indice]))

@@ -1,0 +1,70 @@
+# Gera o Comunicador.exe no Windows a cada atualizacao do codigo,
+# confere se ele funciona e publica o .zip na pagina de Releases.
+name: Gerar o programa para Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LEIA-ME.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar bibliotecas
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Gerar os dados e treinar a arvore
+        run: |
+          python gerar_dados.py
+          python treinar_modelo.py
+
+      - name: Empacotar com o PyInstaller
+        run: >
+          pyinstaller --noconfirm --clean --windowed --name Comunicador
+          --add-data "modelo_arvore.json;."
+          --collect-submodules comtypes
+          --exclude-module sklearn --exclude-module scipy
+          --exclude-module pandas --exclude-module matplotlib
+          --exclude-module joblib --exclude-module numpy
+          comunicador.py
+
+      - name: Verificar o programa empacotado
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Comunicador\Comunicador.exe -ArgumentList "--verificar" -Wait -PassThru
+          Get-Content dist\Comunicador\verificacao.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+          Remove-Item dist\Comunicador\verificacao.* -ErrorAction SilentlyContinue
+
+      - name: Montar o .zip
+        shell: pwsh
+        run: |
+          Copy-Item LEIA-ME.txt dist\Comunicador\
+          Compress-Archive -Path dist\Comunicador -DestinationPath Comunicador-Windows.zip
+          "{0:N1} MB" -f ((Get-Item Comunicador-Windows.zip).Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Comunicador-Windows
+          path: Comunicador-Windows.zip
+
+      - name: Publicar na pagina de Releases
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v1.0.${{ github.run_number }}" Comunicador-Windows.zip
+          --title "Comunicador para Windows (versao ${{ github.run_number }})"
+          --notes "Baixe Comunicador-Windows.zip, descompacte e abra Comunicador.exe. Nao precisa de Python. Veja o LEIA-ME.txt dentro do .zip."
+          --latest

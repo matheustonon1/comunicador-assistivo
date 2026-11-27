@@ -1,0 +1,21 @@
+COMUNICADOR ASSISTIVO POR SIMBOLOS - versao pronta para Windows
+=================================================================
+
+COMO ABRIR
+  1. Descompacte este arquivo .zip (botao direito > Extrair tudo).
+  2. Abra a pasta Comunicador e de dois cliques em Comunicador.exe.
+
+  Nao precisa instalar Python nem nenhuma biblioteca.
+
+SE O WINDOWS MOSTRAR "O Windows protegeu o computador"
+  O programa nao tem assinatura digital paga, entao o Windows avisa.
+  Clique em "Mais informacoes" e depois em "Executar assim mesmo".
+
+ATALHOS
+  F1 ajuda | F2 preferencias | 1, 2, 3 falam as sugestoes
+  Ctrl+Enter fala a melhor sugestao | Backspace apaga | Esc limpa
+
+As preferencias ficam salvas no arquivo preferencias.json, ao lado do
+Comunicador.exe. Para voltar ao padrao, apague esse arquivo.
+
+Codigo-fonte: https://github.com/matheustonon1/comunicador-assistivo

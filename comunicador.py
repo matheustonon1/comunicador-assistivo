@@ -39,7 +39,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox
 
 import preferencias
-from sugestoes import (ARQUIVO_MODELO, carregar_modelo, explicar_decisao,
+from sugestoes import (carregar_modelo, explicar_decisao, modelo_existe,
                        sugerir_frases)
 from temas import TAMANHOS, TEMAS
 from vocabulario import CATEGORIAS, FRASE_INCOMPLETA, SIMBOLOS
@@ -1045,48 +1045,145 @@ class TelaPreferencias:
 # PARTE 5 - INICIO
 # ===========================================================================
 def ajustar_janela(janela):
-    """Letras nitidas no Windows e janela grande desde o inicio."""
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            ctypes.windll.shcore.SetProcessDpiAwareness(1)
-        except Exception:
-            pass
-
+    """Janela grande desde o inicio (maximizada no Windows)."""
     largura = min(1400, janela.winfo_screenwidth() - 40)
     altura = min(860, janela.winfo_screenheight() - 80)
     janela.geometry("%dx%d+10+10" % (largura, altura))
     if sys.platform == "win32":
         try:
-            janela.state("zoomed")          # maximizada
+            janela.state("zoomed")
         except tk.TclError:
             pass
 
 
-def main():
-    # Os arquivos ficam na pasta do programa, de onde quer que ele seja aberto
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+def pastas():
+    """
+    Retorna (pasta do programa, pasta dos recursos).
+    - Rodando o .py: as duas sao a pasta deste arquivo.
+    - Rodando o .exe: preferencias e uso ficam ao lado do .exe; o modelo
+      vem junto, dentro do pacote (sys._MEIPASS).
+    """
+    if getattr(sys, "frozen", False):
+        programa = os.path.dirname(sys.executable)
+        return programa, getattr(sys, "_MEIPASS", programa)
+    programa = os.path.dirname(os.path.abspath(__file__))
+    return programa, programa
 
-    if not os.path.exists(ARQUIVO_MODELO):
-        print("Arquivo", ARQUIVO_MODELO, "nao encontrado.")
-        print("Execute antes:  python gerar_dados.py")
-        print("                python treinar_modelo.py")
-        return
 
-    arvore, simbolos = carregar_modelo()
+def avisar(titulo, texto):
+    """Mostra uma mensagem mesmo sem console (o .exe e o .bat nao tem)."""
+    print(titulo + ": " + texto)
+    try:
+        raiz = tk.Tk()
+        raiz.withdraw()
+        messagebox.showerror(titulo, texto)
+        raiz.destroy()
+    except tk.TclError:
+        pass
 
+
+def carregar(programa, recursos):
+    """Carrega o modelo da pasta do programa ou, no .exe, do pacote."""
+    pasta = programa if modelo_existe(programa) else recursos
+    if not modelo_existe(pasta):
+        avisar("Modelo não encontrado",
+               "Execute antes:\n  python gerar_dados.py\n"
+               "  python treinar_modelo.py")
+        return None, None
+
+    arvore, simbolos = carregar_modelo(pasta)
     # O vocabulario da tela precisa ser o mesmo usado no treinamento
     if set(simbolos) != set(s[0] for s in SIMBOLOS):
-        print("O vocabulario mudou depois do treinamento.")
-        print("Execute novamente gerar_dados.py e treinar_modelo.py.")
-        return
+        avisar("Vocabulário mudou",
+               "O vocabulário mudou depois do treinamento. Execute de novo "
+               "gerar_dados.py e treinar_modelo.py.")
+        return None, None
+    return arvore, simbolos
+
+
+def verificar(programa, recursos):
+    """
+    Teste rapido usado no build automatico do GitHub (python comunicador.py
+    --verificar). Grava o resultado em verificacao.txt. Retorna 0 se tudo
+    que e essencial funcionou.
+    """
+    import time
+    linhas, ok = [], True
+
+    arvore, simbolos = carregar(programa, recursos)
+    linhas.append("modelo: %s" % ("ok, %d simbolos" % len(simbolos)
+                                  if arvore else "FALHOU"))
+    ok = ok and arvore is not None
+
+    if arvore is not None:
+        frase = sugerir_frases(arvore, simbolos, ["eu", "dor", "cabeca"])[0]
+        certo = frase["texto"] == "Estou com dor de cabeça."
+        linhas.append("sugestao eu+dor+cabeca: %s (%s)" % (
+            frase["texto"], "ok" if certo else "ERRADA"))
+        ok = ok and certo
+
+        try:
+            janela = tk.Tk()
+            app = Comunicador(janela, arvore, simbolos)
+            app.alternar("agua")
+            janela.update()
+            app.voz.calar()
+            janela.destroy()
+            linhas.append("interface: ok")
+        except Exception as erro:
+            linhas.append("interface: FALHOU (%s)" % erro)
+            ok = False
+
+    voz = Voz()
+    limite = time.time() + 15
+    while voz.situacao == "iniciando" and time.time() < limite:
+        time.sleep(0.2)
+    linhas.append("voz: %s, metodos: %s" % (voz.situacao,
+                                           ", ".join(voz.metodos) or "nenhum"))
+    if sys.platform == "win32":
+        ok = ok and "sapi" in voz.metodos
+
+        # Sintetiza uma frase num arquivo .wav para provar que a SAPI fala
+        try:
+            import comtypes
+            import comtypes.client
+            comtypes.CoInitialize()
+            sapi = comtypes.client.CreateObject("SAPI.SpVoice")
+            arquivo = comtypes.client.CreateObject("SAPI.SpFileStream")
+            caminho = os.path.join(programa, "verificacao.wav")
+            arquivo.Open(caminho, 3)            # 3 = criar para gravar
+            sapi.AudioOutputStream = arquivo
+            sapi.Speak("Estou com dor de cabeça.")
+            arquivo.Close()
+            linhas.append("fala em arquivo: %d bytes" % os.path.getsize(caminho))
+        except Exception as erro:
+            linhas.append("fala em arquivo: nao testada (%s)" % erro)
+
+    linhas.append("RESULTADO: " + ("OK" if ok else "FALHOU"))
+    with open(os.path.join(programa, "verificacao.txt"), "w",
+              encoding="utf-8") as saida:
+        saida.write("\n".join(linhas) + "\n")
+    return 0 if ok else 1
+
+
+def main():
+    programa, recursos = pastas()
+    # Preferencias e uso ficam na pasta do programa, de onde quer que abra
+    os.chdir(programa)
 
     if sys.platform == "win32":
-        try:
+        try:                                # letras nitidas em telas com zoom
             import ctypes
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
+
+    if "--verificar" in sys.argv:
+        sys.exit(verificar(programa, recursos))
+
+    arvore, simbolos = carregar(programa, recursos)
+    if arvore is None:
+        return
 
     janela = tk.Tk()
     ajustar_janela(janela)

@@ -121,7 +121,10 @@ class Voz:
             except Exception:
                 self.voz_sapi = None
 
-        if importlib.util.find_spec("pyttsx3") is not None:
+        # No .exe (programa empacotado) sys.executable e o proprio
+        # comunicador, entao nao da para abrir o pyttsx3 em outro processo
+        empacotado = getattr(sys, "frozen", False)
+        if not empacotado and importlib.util.find_spec("pyttsx3") is not None:
             metodos.append("pyttsx3")
 
         if sys.platform == "win32":

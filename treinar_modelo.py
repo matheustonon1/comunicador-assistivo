@@ -37,7 +37,8 @@ from sklearn.metrics import (accuracy_score, classification_report,
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier, export_text
 
-from sugestoes import consultar_arvore, sugerir_frases
+from sugestoes import (ARQUIVO_MODELO_LEVE, consultar_arvore,
+                       exportar_arvore, sugerir_frases)
 from vocabulario import FRASE_INCOMPLETA, simbolos_da_frase
 
 
@@ -465,12 +466,13 @@ def main():
     # Gravar o modelo e o relatorio
     # ------------------------------------------------------------------
     joblib.dump({"arvore": arvore, "simbolos": simbolos}, ARQUIVO_MODELO)
+    exportar_arvore(arvore, simbolos)       # versao leve usada pelo comunicador
 
     caminho_relatorio = os.path.join(PASTA_RESULTADOS, "relatorio.txt")
     with open(caminho_relatorio, "w", encoding="utf-8") as arquivo:
         arquivo.write("\n".join(relatorio))
 
-    print("Modelo gravado em   :", ARQUIVO_MODELO)
+    print("Modelo gravado em   :", ARQUIVO_MODELO, "e", ARQUIVO_MODELO_LEVE)
     print("Relatorio e graficos:", PASTA_RESULTADOS + os.sep)
 
 

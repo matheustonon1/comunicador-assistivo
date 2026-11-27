@@ -7,7 +7,25 @@ A pessoa toca em símbolos na tela. Uma árvore de decisão analisa a combinaç�
 e sugere a frase mais provável. O programa confere se a frase faz sentido com
 os símbolos tocados e lê a frase em voz alta.
 
-## Como executar
+## Como abrir sem o VS Code
+
+**Versão pronta (não precisa de Python).** Baixe o
+[Comunicador-Windows.zip](https://github.com/matheustonon1/comunicador-assistivo/releases/latest/download/Comunicador-Windows.zip),
+descompacte e dê dois cliques em `Comunicador.exe`. Se o Windows avisar que
+"protegeu o computador", clique em "Mais informações" e em "Executar assim
+mesmo": o aviso aparece porque o programa não tem assinatura digital paga.
+
+Esse .zip é gerado sozinho pelo GitHub Actions
+(`.github/workflows/gerar-windows.yml`) a cada atualização do código: ele
+treina a árvore, empacota o programa com o PyInstaller, testa o `.exe` com
+`Comunicador.exe --verificar` (modelo, sugestão, interface e voz) e publica
+na página de Releases.
+
+**Pelo código, com dois cliques.** Com o Python instalado, dê dois cliques em
+`Abrir comunicador.bat`. Na primeira vez ele cria um ambiente só para o
+projeto (`.venv`) e instala as bibliotecas; depois, abre direto.
+
+## Como executar pelo terminal
 
 Precisa de Python 3.9 ou mais novo. No terminal do VS Code, dentro desta pasta:
 
@@ -33,6 +51,9 @@ vocabulário mudar.
 | `voz.py` | Lê as frases em voz alta, numa thread separada, sem internet. |
 | `temas.py` | Cores dos temas claro, escuro e alto contraste, com a conferência de contraste da WCAG. |
 | `preferencias.py` | Valores padrão, leitura e gravação de `preferencias.json`. |
+| `modelo_arvore.json` | A árvore treinada, exportada só com a estrutura (perguntas, filhos e proporções das folhas). O comunicador usa este arquivo e não precisa carregar o scikit-learn. |
+| `Abrir comunicador.bat` | Abre o programa com dois cliques no Windows. |
+| `.github/workflows/gerar-windows.yml` | Gera, testa e publica o `.exe` para Windows. |
 | `dados_comunicador.csv` | Conjunto de dados. Uma coluna 0/1 por símbolo e a coluna `frase` (rótulo). |
 | `resultados/` | `relatorio.txt`, gráficos e `regras_arvore.txt` (a árvore inteira em texto). |
 
@@ -87,6 +108,10 @@ desligar as figuras nas preferências ajuda.
   montar uma tabela do pandas a cada toque: caiu de cerca de 3 ms para
   0,1 ms por toque, com o mesmo resultado do `predict_proba` (conferido nos
   3.760 exemplos).
+- O comunicador lê a árvore de `modelo_arvore.json` (30 KB) em vez do modelo
+  completo do scikit-learn: o programa abre sem importar o scikit-learn e o
+  `.exe` fica bem menor. As sugestões são idênticas (conferido nos 3.760
+  exemplos e nas 990 combinações de dois símbolos).
 - Cada emoji é desenhado uma vez só e reaproveitado ao trocar de tema ou de
   tamanho.
 - Todos os símbolos usam uma única fonte compartilhada: ajustar o tamanho
